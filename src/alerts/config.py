@@ -450,6 +450,21 @@ class WebhookChannelConfig(BaseModel):
     headers: Dict[str, str] = Field(default_factory=dict)
     timeout_seconds: float = Field(default=10.0, gt=0)
 
+    @field_validator("url")
+    @classmethod
+    def url_is_not_blank(cls, value: str) -> str:
+        """Reject a webhook channel with no URL to send to.
+
+        A blank string passes the type check and builds a notifier that
+        posts to nowhere -- httpx raises UnsupportedProtocol, which the
+        notifier reports back as a notification-send error, at the moment
+        an alert is firing, instead of here at config load where it
+        belongs. The same gap `to_addrs` closes for email.
+        """
+        if not value.strip():
+            raise ValueError("url must not be blank")
+        return value
+
     @property
     def resolved_url(self) -> str:
         return expand_env(self.url)
@@ -477,6 +492,17 @@ class EmailChannelConfig(BaseModel):
     username_env: Optional[str] = None
     password_env: Optional[str] = None
     timeout_seconds: float = Field(default=10.0, gt=0)
+
+    @field_validator("smtp_host", "from_addr")
+    @classmethod
+    def host_and_sender_are_not_blank(cls, value: str) -> str:
+        """Reject a blank SMTP host or From address, for the same reason
+        an empty `to_addrs` is rejected below: both pass the type check and
+        build a notifier that fails only once an alert actually fires.
+        """
+        if not value.strip():
+            raise ValueError("must not be blank")
+        return value
 
     @field_validator("to_addrs")
     @classmethod

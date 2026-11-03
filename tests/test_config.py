@@ -331,6 +331,16 @@ def test_email_channel_with_a_blank_recipient_is_rejected():
         _email_channel(to_addrs=["oncall@example.com", "  "])
 
 
+def test_email_channel_with_a_blank_smtp_host_is_rejected():
+    with pytest.raises(ValidationError, match="must not be blank"):
+        _email_channel(smtp_host="  ")
+
+
+def test_email_channel_with_a_blank_from_addr_is_rejected():
+    with pytest.raises(ValidationError, match="must not be blank"):
+        _email_channel(from_addr="")
+
+
 def test_monitor_degraded_latency_defaults_to_none(tmp_path):
     config = _write_and_load(
         tmp_path,

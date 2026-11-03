@@ -7,6 +7,7 @@ through to what the built notifier actually holds.
 """
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from alerts.config import ConfigError, WebhookChannelConfig, load_config
 from alerts.envsubst import MissingEnvVar
@@ -29,6 +30,19 @@ def _config_with_channel(**channel):
     body = dict(name="hook", type="webhook")
     body.update(channel)
     return {"channels": [body]}
+
+
+# --- validation -------------------------------------------------------
+
+
+def test_a_blank_url_is_rejected():
+    with pytest.raises(ValidationError, match="url must not be blank"):
+        _channel(url="")
+
+
+def test_a_whitespace_only_url_is_rejected():
+    with pytest.raises(ValidationError, match="url must not be blank"):
+        _channel(url="   ")
 
 
 # --- resolution ------------------------------------------------------------
