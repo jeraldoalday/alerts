@@ -260,6 +260,16 @@ def test_channel_timeout_of_zero_rejected():
         )
 
 
+def test_a_blank_target_is_rejected():
+    with pytest.raises(ValidationError, match="target must not be blank"):
+        MonitorConfig(name="site", type="http", target="")
+
+
+def test_a_whitespace_only_target_is_rejected():
+    with pytest.raises(ValidationError, match="target must not be blank"):
+        MonitorConfig(name="site", type="tcp", target="   ")
+
+
 def test_expected_status_outside_the_http_range_is_rejected():
     with pytest.raises(ValidationError):
         MonitorConfig(

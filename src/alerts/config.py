@@ -202,6 +202,21 @@ class MonitorConfig(BaseModel):
     # narrowed to the part of the estate someone is responsible for.
     tags: List[str] = Field(default_factory=list)
 
+    @field_validator("target")
+    @classmethod
+    def target_is_not_blank(cls, value: str) -> str:
+        """Reject a monitor with nowhere to check.
+
+        A blank target passes the type check and builds a monitor that
+        fails every check it ever runs (an empty HTTP URL, or a TCP/SSL
+        target with no 'host:port' to split) -- indistinguishable, once
+        it's reporting down, from a target that really is down. Caught
+        here instead, the same way an empty to_addrs or webhook url is.
+        """
+        if not value.strip():
+            raise ValueError("target must not be blank")
+        return value
+
     @field_validator("method")
     @classmethod
     def method_is_supported(cls, value: str) -> str:
