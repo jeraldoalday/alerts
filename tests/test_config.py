@@ -189,6 +189,28 @@ channels:
         load_config(config_file)
 
 
+def test_duplicate_maintenance_window_names_rejected(tmp_path):
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text(
+        """
+monitors:
+  - name: web
+    type: http
+    target: https://example.com
+maintenance:
+  - name: dup
+    start: '02:00'
+    duration_minutes: 30
+  - name: dup
+    start: '03:00'
+    duration_minutes: 30
+"""
+    )
+
+    with pytest.raises(ConfigError, match="duplicate maintenance window names"):
+        load_config(config_file)
+
+
 def test_monitor_referencing_unknown_channel_rejected(tmp_path):
     config_file = tmp_path / "config.yaml"
     config_file.write_text(

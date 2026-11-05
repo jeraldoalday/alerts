@@ -603,6 +603,28 @@ class AppConfig(BaseModel):
             raise ValueError(f"duplicate channel names in config: {sorted(duplicates)}")
         return channels
 
+    @field_validator("maintenance")
+    @classmethod
+    def unique_maintenance_window_names(
+        cls, windows: List[MaintenanceWindowConfig]
+    ) -> List[MaintenanceWindowConfig]:
+        """Reject two maintenance windows sharing a name.
+
+        A window's name is only ever read back for display -- the report
+        that lists which windows are currently active, the occurrence a
+        suppression decision names in its reasoning -- never used to look
+        one up. So two windows sharing a name build and schedule exactly as
+        configured; the only casualty is whoever reads that report later and
+        can't tell which of two same-named windows actually fired, the same
+        confusion a duplicate monitor or channel name is already rejected
+        for.
+        """
+        names = [w.name for w in windows]
+        duplicates = {n for n in names if names.count(n) > 1}
+        if duplicates:
+            raise ValueError(f"duplicate maintenance window names in config: {sorted(duplicates)}")
+        return windows
+
     def channel_names(self) -> set:
         return {c.name for c in self.channels}
 
