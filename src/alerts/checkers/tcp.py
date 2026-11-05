@@ -17,6 +17,13 @@ def _split_host_port(target: str) -> Tuple[str, int]:
     attached, every such target resolves to nothing and the monitor reports
     down -- forever, since there's no way to write it that would resolve
     instead.
+
+    A port outside 0-65535 is rejected here too: `isdigit()` alone accepts
+    it, and `open_connection` doesn't fail it with an `OSError` the way a
+    closed or unreachable port does -- it raises `OverflowError`, which
+    isn't one of the exceptions the caller below is prepared to turn into a
+    failed check. Caught here instead, it reports the same way any other
+    malformed target does, instead of escaping the checker entirely.
     """
     if target.startswith("["):
         end = target.find("]")
@@ -25,12 +32,19 @@ def _split_host_port(target: str) -> Tuple[str, int]:
         host, remainder = target[1:end], target[end + 1 :]
         if not remainder.startswith(":") or not remainder[1:].isdigit():
             raise ValueError(f"TCP target must be 'host:port', got {target!r}")
-        return host, int(remainder[1:])
+        return host, _validated_port(remainder[1:], target)
 
     host, _, port = target.rpartition(":")
     if not host or not port.isdigit():
         raise ValueError(f"TCP target must be 'host:port', got {target!r}")
-    return host, int(port)
+    return host, _validated_port(port, target)
+
+
+def _validated_port(port: str, target: str) -> int:
+    value = int(port)
+    if not 0 <= value <= 65535:
+        raise ValueError(f"TCP target port must be 0-65535, got {target!r}")
+    return value
 
 
 class TcpChecker:

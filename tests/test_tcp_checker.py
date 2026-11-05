@@ -57,3 +57,24 @@ def test_split_host_port_rejects_a_bracketed_host_with_no_port():
 def test_split_host_port_rejects_an_unterminated_bracket():
     with pytest.raises(ValueError, match="host:port"):
         _split_host_port("[::1")
+
+
+def test_split_host_port_rejects_a_port_above_65535():
+    # isdigit() alone accepts this, but open_connection raises OverflowError
+    # for it rather than the OSError the checker already handles -- caught
+    # here, it fails the same way any other malformed target does.
+    with pytest.raises(ValueError, match="0-65535"):
+        _split_host_port("example.com:99999")
+
+
+def test_split_host_port_rejects_a_bracketed_port_above_65535():
+    with pytest.raises(ValueError, match="0-65535"):
+        _split_host_port("[::1]:99999")
+
+
+async def test_tcp_checker_reports_an_out_of_range_port_as_a_failed_check():
+    checker = TcpChecker()
+    outcome = await checker.check(CheckRequest(target="example.com:99999", timeout_seconds=2))
+
+    assert outcome.success is False
+    assert "0-65535" in outcome.error_message

@@ -21,6 +21,13 @@ def _split_host_port(target: str, default_port: int = 443) -> Tuple[str, int]:
     brackets still attached, every such target resolves to nothing and the
     monitor reports down -- forever, since there's no way to write it that
     would resolve instead.
+
+    A port outside 0-65535 is rejected here too: `isdigit()` alone accepts
+    it, and `open_connection` doesn't fail it with an `OSError` the way a
+    closed or unreachable port does -- it raises `OverflowError`, which
+    isn't one of the exceptions the caller below is prepared to turn into a
+    failed check. Caught here instead, it reports the same way any other
+    malformed target does, instead of escaping the checker entirely.
     """
     if target.startswith("["):
         end = target.find("]")
@@ -31,14 +38,21 @@ def _split_host_port(target: str, default_port: int = 443) -> Tuple[str, int]:
             return host, default_port
         if not remainder.startswith(":") or not remainder[1:].isdigit():
             raise ValueError(f"SSL target must be 'host' or 'host:port', got {target!r}")
-        return host, int(remainder[1:])
+        return host, _validated_port(remainder[1:], target)
 
     host, sep, port = target.rpartition(":")
     if not sep:
         return target, default_port
     if not host or not port.isdigit():
         raise ValueError(f"SSL target must be 'host' or 'host:port', got {target!r}")
-    return host, int(port)
+    return host, _validated_port(port, target)
+
+
+def _validated_port(port: str, target: str) -> int:
+    value = int(port)
+    if not 0 <= value <= 65535:
+        raise ValueError(f"SSL target port must be 0-65535, got {target!r}")
+    return value
 
 
 async def _fetch_certificate(host: str, port: int) -> Dict[str, Any]:
