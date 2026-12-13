@@ -363,6 +363,17 @@ def test_email_channel_with_a_blank_recipient_is_rejected():
         _email_channel(to_addrs=["oncall@example.com", "  "])
 
 
+@pytest.mark.parametrize("port", [0, -1, 65536])
+def test_email_channel_with_an_out_of_range_smtp_port_is_rejected(port):
+    with pytest.raises(ValidationError, match="smtp_port"):
+        _email_channel(smtp_port=port)
+
+
+def test_email_channel_accepts_the_edges_of_the_port_range():
+    assert _email_channel(smtp_port=1).smtp_port == 1
+    assert _email_channel(smtp_port=65535).smtp_port == 65535
+
+
 def test_email_channel_with_a_blank_smtp_host_is_rejected():
     with pytest.raises(ValidationError, match="must not be blank"):
         _email_channel(smtp_host="  ")
