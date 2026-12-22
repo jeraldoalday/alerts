@@ -245,6 +245,43 @@ def test_main_status_exit_code_flag_reports_a_down_monitor(tmp_path, capsys):
     capsys.readouterr()
 
 
+def test_main_status_json_prints_a_parseable_array(tmp_path, capsys):
+    import json
+
+    config_path, database_url = _status_config(tmp_path)
+    database = Database(database_url)
+    database.create_all()
+    with database.session() as session:
+        monitor = Monitor(
+            name="site",
+            type=MonitorType.HTTP,
+            target="https://example.com",
+            state=MonitorState.DOWN,
+        )
+        session.add(monitor)
+        session.flush()
+        session.add(CheckResult(monitor_id=monitor.id, success=False))
+
+    exit_code = cli.main(["status", "--config", config_path, "--json", "--exit-code"])
+
+    payload = json.loads(capsys.readouterr().out)
+    assert exit_code == 1
+    assert len(payload) == 1
+    assert payload[0]["name"] == "site"
+    assert payload[0]["state"] == "down"
+    assert payload[0]["paused"] is False
+    assert payload[0]["tags"] == []
+    assert payload[0]["last_checked_at"].endswith("Z")
+    assert payload[0]["open_incident_since"] is None
+
+
+def test_main_status_json_on_an_empty_database_is_an_empty_array(tmp_path, capsys):
+    config_path, _ = _status_config(tmp_path)
+
+    assert cli.main(["status", "--config", config_path, "--json"]) == 0
+    assert capsys.readouterr().out.strip() == "[]"
+
+
 def test_main_status_on_an_empty_database(tmp_path, capsys):
     config_path, _ = _status_config(tmp_path)
 

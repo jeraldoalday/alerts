@@ -18,6 +18,7 @@ handful of rows is not worth adding to it.
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import List, Optional, Sequence
@@ -245,6 +246,40 @@ def format_status_table(rows: Sequence[StatusRow], *, now: Optional[datetime] = 
         "  ".join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip()
         for line in table
     )
+
+
+def format_status_json(rows: Sequence[StatusRow]) -> str:
+    """Render rows as a JSON array, for scripts that would rather not parse a table.
+
+    Timestamps are ISO 8601 and naive values are read as UTC, matching how
+    the database stores them. A paused monitor reports its last known state
+    with `paused` set, as the table does.
+    """
+    payload = []
+    for row in rows:
+        payload.append(
+            {
+                "name": row.name,
+                "type": row.type,
+                "state": row.state.value,
+                "paused": row.paused,
+                "tags": list(row.tags),
+                "uptime_percentage": row.uptime_percentage,
+                "average_latency_ms": row.average_latency_ms,
+                "p95_latency_ms": row.p95_latency_ms,
+                "last_checked_at": _iso_utc(row.last_checked_at),
+                "open_incident_since": _iso_utc(row.open_incident_since),
+                "blocked_by": list(row.blocked_by),
+                "alerts_held_back": row.alerts_held_back,
+            }
+        )
+    return json.dumps(payload, indent=2)
+
+
+def _iso_utc(moment: Optional[datetime]) -> Optional[str]:
+    if moment is None:
+        return None
+    return as_utc_naive(moment).isoformat() + "Z"
 
 
 @dataclass(frozen=True)

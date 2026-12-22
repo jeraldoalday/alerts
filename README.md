@@ -124,6 +124,11 @@ been broken, and why nobody was paged about it -- see
 `--exit-code`, since a script asking whether anything is broken is asking
 about the estate rather than about who got told.
 
+`--json` prints the same rows as a JSON array (state, uptime, latency,
+timestamps in UTC, tags, and which upstreams are holding alerts back) for
+scripts that would rather not parse a table. It prints `[]` when nothing
+matches.
+
 `--exit-code` makes it exit 1 when anything is down, for use as a scripted
 check; without it the command always exits 0. `--monitor NAME` and `--tag
 NAME` narrow it to one service or one group, and narrow together rather than

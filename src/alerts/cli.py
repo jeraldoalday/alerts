@@ -31,6 +31,7 @@ from alerts.reporting import (
     format_probe_table,
     format_slo_summary,
     format_slo_table,
+    format_status_json,
     format_status_summary,
     format_status_table,
 )
@@ -123,6 +124,11 @@ def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         "--exit-code",
         action="store_true",
         help="Exit 1 if any monitor is down, for use as a scripted check.",
+    )
+    status_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print a JSON array instead of the table, for scripts.",
     )
 
     slo_parser = subparsers.add_parser(
@@ -299,6 +305,7 @@ def _status(
     monitor: Optional[str],
     tag: Optional[str],
     use_exit_code: bool,
+    as_json: bool = False,
 ) -> int:
     """Print the status table, returning the process exit code.
 
@@ -317,6 +324,12 @@ def _status(
 
     with database.session() as session:
         rows = collect_status_rows(session, checks_window=checks_window, monitor=monitor, tag=tag)
+
+    if as_json:
+        # Machine output is always a valid array, so a filter matching nothing
+        # prints `[]` rather than a sentence a parser would choke on.
+        print(format_status_json(rows))
+        return 1 if use_exit_code and any(row.is_down for row in rows) else 0
 
     if (monitor is not None or tag is not None) and not rows:
         # "No monitors configured." would be a lie -- there are monitors,
@@ -622,6 +635,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             monitor=args.monitor,
             tag=args.tag,
             use_exit_code=args.exit_code,
+            as_json=args.json,
         )
     elif args.command == "slo":
         return _slo(
