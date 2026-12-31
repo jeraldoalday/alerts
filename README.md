@@ -95,6 +95,9 @@ failure would be wrong, but the scheduler seeing that same reading would mark
 the monitor degraded, so hiding it would mean hiding a budget that is about
 to start firing.
 
+`--json` prints the rows as a JSON array (`name`, `type`, `target`, `result`,
+`latency_ms`, `detail`) instead of the table, and `[]` when nothing matches.
+
 `--monitor NAME` and `--tag NAME` narrow the run, and both narrow rather than
 override -- `--monitor api --tag prod` checks `api` only if it's tagged
 `prod`. `--exit-code` exits 1 if anything failed, for gating a deploy. A

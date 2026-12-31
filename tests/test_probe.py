@@ -15,6 +15,7 @@ from alerts.models import MonitorType
 from alerts.probe import ProbeResult, probe_monitors, select_monitors
 from alerts.reporting import (
     collect_probe_rows,
+    format_probe_json,
     format_probe_summary,
     format_probe_table,
 )
@@ -319,3 +320,27 @@ def test_the_summary_omits_slow_when_nothing_was_slow():
 def test_an_empty_run_renders_a_sentence_rather_than_a_header_row():
     assert format_probe_table([]) == "No monitors to check."
     assert format_probe_summary([]) == "0 monitor(s) checked"
+
+
+def test_the_json_output_carries_the_same_result_words_as_the_table():
+    import json
+
+    rows = collect_probe_rows(
+        [
+            _row("ok", CheckOutcome(success=True, latency_ms=10.0)),
+            _row("slow", CheckOutcome(success=True, latency_ms=2000.0), 1500),
+            _row("bad", CheckOutcome(success=False, error_message="refused")),
+        ]
+    )
+
+    payload = json.loads(format_probe_json(rows))
+
+    assert [entry["result"] for entry in payload] == ["ok", "slow", "FAIL"]
+    assert payload[0]["target"] == "https://example.com"
+    assert payload[0]["latency_ms"] == 10.0
+    assert payload[2]["latency_ms"] is None
+    assert "refused" in payload[2]["detail"]
+
+
+def test_an_empty_run_is_an_empty_json_array():
+    assert format_probe_json([]) == "[]"

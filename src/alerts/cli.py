@@ -27,6 +27,7 @@ from alerts.reporting import (
     format_incident_table,
     format_maintenance_summary,
     format_maintenance_table,
+    format_probe_json,
     format_probe_summary,
     format_probe_table,
     format_slo_summary,
@@ -103,6 +104,11 @@ def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         "--exit-code",
         action="store_true",
         help="Exit 1 if any check failed, for gating a deploy or a config change.",
+    )
+    check_parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Print a JSON array instead of the table, for scripts.",
     )
 
     status_parser = subparsers.add_parser(
@@ -262,7 +268,11 @@ def _describe_selection(monitor: Optional[str], tag: Optional[str]) -> str:
 
 
 def _check(
-    config_path: str, monitor: Optional[str], tag: Optional[str], use_exit_code: bool
+    config_path: str,
+    monitor: Optional[str],
+    tag: Optional[str],
+    use_exit_code: bool,
+    as_json: bool = False,
 ) -> int:
     """Probe the configured targets once and print what came back.
 
@@ -280,6 +290,11 @@ def _check(
     config = load_config(config_path)
     monitors = select_monitors(config.monitors, monitor=monitor, tag=tag)
     if (monitor is not None or tag is not None) and not monitors:
+        if as_json:
+            # Machine output stays a valid array; the exit code still carries
+            # the typo-fails-the-gate behaviour described below.
+            print("[]")
+            return 1 if use_exit_code else 0
         # Reported rather than rendered as an empty table, and failed under
         # --exit-code: the flag is there to gate a deploy on a service being
         # healthy, and a typo in a name or a tag passing silently is the one
@@ -291,6 +306,10 @@ def _check(
         probe_monitors(monitors, max_concurrent=config.scheduler.max_concurrent_checks)
     )
     rows = collect_probe_rows(results)
+
+    if as_json:
+        print(format_probe_json(rows))
+        return 1 if use_exit_code and any(row.failed for row in rows) else 0
 
     print(format_probe_table(rows))
     print()
@@ -626,7 +645,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         _serve(args.config)
     elif args.command == "check":
         return _check(
-            args.config, monitor=args.monitor, tag=args.tag, use_exit_code=args.exit_code
+            args.config,
+            monitor=args.monitor,
+            tag=args.tag,
+            use_exit_code=args.exit_code,
+            as_json=args.json,
         )
     elif args.command == "status":
         return _status(

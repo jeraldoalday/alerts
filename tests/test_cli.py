@@ -282,6 +282,18 @@ def test_main_status_json_on_an_empty_database_is_an_empty_array(tmp_path, capsy
     assert capsys.readouterr().out.strip() == "[]"
 
 
+def test_main_check_json_with_an_unmatched_monitor_is_an_empty_array(tmp_path, capsys):
+    config_path = _write_config(tmp_path)
+
+    assert cli.main(["check", "--config", config_path, "--monitor", "nope", "--json"]) == 0
+    assert capsys.readouterr().out.strip() == "[]"
+    assert (
+        cli.main(["check", "--config", config_path, "--monitor", "nope", "--json", "--exit-code"])
+        == 1
+    )
+    capsys.readouterr()
+
+
 def test_main_status_on_an_empty_database(tmp_path, capsys):
     config_path, _ = _status_config(tmp_path)
 

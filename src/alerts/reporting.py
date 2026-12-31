@@ -601,6 +601,26 @@ def collect_probe_rows(results: Sequence[ProbeResult]) -> List[ProbeRow]:
     return rows
 
 
+def format_probe_json(rows: Sequence[ProbeRow]) -> str:
+    """Render probe rows as a JSON array, for scripts that would rather not parse a table.
+
+    `result` is the same ok / slow / FAIL word the table uses, and `detail` is
+    an empty string when the check had nothing to add.
+    """
+    payload = [
+        {
+            "name": row.name,
+            "type": row.type,
+            "target": row.target,
+            "result": row.result,
+            "latency_ms": row.latency_ms,
+            "detail": row.detail,
+        }
+        for row in rows
+    ]
+    return json.dumps(payload, indent=2)
+
+
 def _probe_cells(row: ProbeRow) -> List[str]:
     return [
         row.name,
